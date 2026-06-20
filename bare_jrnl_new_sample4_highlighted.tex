@@ -1,0 +1,762 @@
+\documentclass[lettersize,journal]{IEEEtran}
+\usepackage{amsmath,amsfonts,amssymb}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{array}
+\usepackage[caption=false,font=normalsize,labelfont=sf,textfont=sf]{subfig}
+\usepackage{textcomp}
+\usepackage{stfloats}
+\usepackage{url}
+\usepackage{verbatim}
+\usepackage{graphicx}
+\usepackage{adjustbox}
+\usepackage{cite}
+\hyphenation{op-tical net-works semi-conduc-tor IEEE-Xplore}
+\usepackage[hidelinks]{hyperref}
+\usepackage{orcidlink}
+\usepackage{tikz}
+% \usepackage[numbers, square]{natbib}
+% updated with editorial comments 8/9/2021 
+\usetikzlibrary{arrows.meta, positioning}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{soul}
+\usepackage[justification=centering]{caption}
+\usepackage{xcolor}
+\newcommand{\rev}[1]{\textcolor{blue}{#1}}
+
+
+\begin{document}
+
+
+% \title{Dynamic Traffic Control through Intelligent Congestion Detection, Dissemination, and Rerouting}
+\title{A Congestion Severity-Driven Framework for Adaptive Traffic Control in Vehicular Ad Hoc Networks (VANETs)}
+
+\author{Pranitha Gandham\orcidlink{0009-0006-8439-6250}\thanks{Pranitha Gandham is with the Department of Computer Science and Engineering, ABV-IIITM Gwalior. Email: bcs\_2022025@iiitm.ac.in}, Megha Vardhan Mirthipati \orcidlink{0009-0005-9573-9098}\thanks{Megha Vardhan Mirthipati is with the Department of Computer Science and Engineering, ABV-IIITM Gwalior. Email: bcs\_2022045@iiitm.ac.in}, Vinod~Kumar~Jain*\orcidlink{0000-0002-5725-4998} \IEEEmembership{Senior Member, IEEE}\thanks{*Corresponding Author, Vinod Kumar Jain is with the Department of Computer Science and Engineering, ABV-IIITM Gwalior. Email: vkjain@iiitm.ac.in}, and Shashikala Tapaswi \orcidlink{0000-0002-6830-2895} \IEEEmembership{Senior Member, IEEE}\thanks{Shashikala Tapaswi is with the Department of Computer Science and Engineering, ABV-IIITM Gwalior. Email: stapaswi@iiitm.ac.in}, } 
+\maketitle
+
+\begin{abstract}
+Traffic congestion in urban areas remains a major challenge in the context of smart cities, primarily due to suboptimal awareness mechanisms and unreliable rerouting plans in traditional VANET-based Intelligent Transportation Systems. This paper proposes a congestion-aware traffic control framework, ICDDR (Intelligent Congestion Detection, Dissemination, and Rerouting), which utilizes a unified congestion detection (CD) score to jointly regulate alert propagation range and vehicle rerouting decisions. By using the same congestion measure to control both communication behavior and route adaptation, ICDDR creates a closed-loop, self-regulating feedback architecture that treats detection, dissemination, and road-weight-based rerouting as integrated components of a single control mechanism rather than independent processes. The framework is validated through extensive simulations across a Manhattan-style grid and real-world New Delhi urban environments using OMNeT++, Veins, and SUMO under five traffic density conditions. To ensure statistical robustness, results are averaged across five independent random seeds per density level. When evaluated against representative distributed, opportunistic, and centralized traffic-management schemes, ICDDR achieves up to 21\% reduction in mean travel time, along with concurrent reductions in communication overhead and packet collisions.
+
+
+\end{abstract}
+
+\begin{IEEEkeywords}
+Vehicular Ad-hoc Networks (VANETs), Vehicle-to-Vehicle (V2V) Communication,  Vehicle-to-Infrastructure (V2I) Communication, Roadside Units (RSUs), Data Dissemination, Traffic Management, Edge Computing, Event-Driven Systems, Intelligent Transportation Systems (ITS).
+\end{IEEEkeywords}
+
+
+
+\section{Introduction}
+
+Traffic congestion remains one of the most critical challenges faced by modern urban transportation systems. Rapid urbanization, increased private vehicle ownership, and limited road infrastructure have resulted in frequent congestion, excessive travel delays, and elevated environmental emissions. According to the 2023 Urban Mobility Report~\cite{umr2023}, drivers in major metropolitan areas spend an additional 50–60 hours annually in congestion-related delays.
+
+Existing navigation platforms such as Google Maps~\cite{googlemaps}, Waze~\cite{waze}, and Sygic~\cite{sygic} rely on cloud-based crowdsourcing and mobile internet connectivity. While effective for general navigation, these systems are not designed for latency-sensitive, safety-critical, or infrastructure-independent vehicle coordination, particularly in environments with unreliable connectivity.
+
+Vehicular Ad-hoc Networks (VANETs) enable direct vehicle-to-vehicle (V2V) and vehicle-to-infrastructure (V2I) communication through On-Board Units (OBUs) and Roadside Units (RSUs), offering a decentralized alternative for real-time traffic awareness and control~\cite{Mohandas2009VehicleTC}. However, existing VANET-based congestion management solutions typically treat congestion detection, message dissemination, and rerouting as loosely coupled or independent processes. Periodic beacon transmissions create unnecessary communication overhead, while static dissemination settings and independent routing logic frequently result in delayed or unstable congestion mitigation.
+
+This paper tackles these challenges through the proposed ICDDR framework, which introduces a congestion-severity–based control architecture. A single congestion detection score computed at the RSU level concurrently regulates alert dissemination range and dynamic routing weight updates, forming a closed-loop feedback link between communication and mobility control. RSUs act as distributed edge nodes, coordinating localized traffic adaptation without reliance on centralized cloud infrastructure. The following are the major contributions of ICDDR: 
+\begin{itemize}
+\item A unified congestion-detection (CD) metric based on the vehicles' average speed and road segment density is proposed that jointly controls the intensity of traffic alert message dissemination and routing weight adaptation.
+\item Developed an RSU-assisted edge-computing framework enabling scalable, low-latency traffic coordination.
+\item The framework uses a relevance-aware, congestion-adaptive dissemination mechanism, reducing broadcast redundancy.
+\item The proposed framework is validated through statistically robust simulations across multiple traffic densities, random seeds, and two large-scale urban topologies.
+\end{itemize}
+
+
+\section{Literature Review}
+\label{sec:review}
+Urban traffic congestion management in VANET environments typically involves two tightly connected tasks: (i) congestion detection and dissemination of traffic alerts, and (ii) rerouting of vehicles to avoid overloaded road segments. While numerous solutions have been proposed across centralized, distributed, and hybrid paradigms, they differ in how traffic information is disseminated, how routing decisions are computed, and how infrastructure resources are utilized. This section categorizes existing approaches and identifies structural limitations that motivate the proposed ICDDR framework.
+
+Centralized Advanced Traffic Management Systems (ATMS) rely on cloud servers or RSU-coordinated controllers to obtain a global view of traffic conditions. These systems optimize routing decisions at the network level but introduce reporting overhead and scalability limitations. Matsui et al.\cite{10478267} proposed a flow-based centralized route guidance framework that lowers average travel time by nearly 20\% through global traffic optimization. However, frequent traffic reporting and centralized computation make things more dependent on overheads in infrastructure and communication. DIVERT\cite{7425257} Combines cloud processing with selective offloading to vehicles, load-balancing servers, and low-latency rerouting. It is based on periodic density reporting, which may lead to duplication of transmissions during steady traffic conditions. SCORPION\cite{7363112} applies centralized KNN-based bypassing RSUs, optimizing load balancing but inheriting problems with scalability in congested vehicular areas. Overall, despite the fact that centralized systems provide coordinated routing and latency sensitivity, they are also sensitive to latency, density of infrastructure deployment, and communication in cities of high density.
+
+Distributed systems will be designed to eliminate any reliance on the infrastructure by solely depending on the vehicle-to-vehicle (V2V) communication. These methods increase scale but do not have a coordinated understanding of the overall traffic. PANDORA \cite{7997071} makes use of floating content and opportunistic V2V propagation to locate congestion warnings already within predestination zones, which deems less overhead than world-flood dissemination. Nevertheless, it is restricted in flexibility to rapidly fluctuating traffic conditions due to its reliance on periodic beaconing as well as the fixed subarea definitions. FIRE-NRD \cite{8804805} enables autonomous congestion monitoring and local next-hop choices, and is highly scaled, but without global coordination to facilitate consistent rerouting. The adaptive Time-To-Live (TTL) dissemination presented by RIDER \cite{9183409} in purely V2V settings is the solution to avoid alert flooding. Although it reduces the transmission volume, its TTL adaptation is localized and may not be efficient or effective when traffic is very dense. Overall, distributed solutions promote independence of infrastructure but tend to reduce the ability to synchronize the coordinated weight and network congestion awareness.
+
+To balance both scalability and awareness all over the world, hybrid structures are used, which combine centralized coordination and distributed dissemination. A recent model proposed by Tseng and Ferng \cite{9508198} cites the dynamically changing road weights based on real-time traffic parameters, which reduces travel time by up to 20\%in comparison to static methods, a technique known as the fog-cloud hybrid model. An RSU-based V2I querying mechanism was suggested by Lourenço et al. \cite{10.1145/3277103.3277132} to increase responsiveness, but does not integrate V2V, and might be suboptimal in RSU-sparse environments. The mechanism of collaborative vehicle selection applied to the dynamic rerouting by Ho et al. \cite{10214474} demonstrated that it is possible to achieve a quantifiable result in comparison to the use of static rerouting, but demanded the dynamic coordination with the global setting. More modern works look at edge computing to do decentralized computing. Singh and Baranwal \cite{8519862} show that edge nodes enhance the QoS in VANETs due to localized decision-making, but there is a lack of integration with adaptive dissemination control. On the whole, hybrid designs minimize centralized latency but continue to rely on periodic updates or infrastructure-intensive designs and seldom combine dissemination control and routing adaptation in one mechanism.
+
+Recent works use machine learning methods, including LSTM, GCNN, and deep convolutional networks that are used to improve congestion prediction accuracy \cite{LSTM}, \cite{9352246}. These techniques transform traffic time-series data into predictive models that can be used to predict the state of congestion with high accuracy. Nevertheless, learning-based strategies primarily focus on the prediction performance, and not on the real-time control over the dissemination and routing actions. To deploy them, they require training data, an inference system, and training on a regular basis, which can add a delay when the urban environment is shifting rapidly. Moreover, the substantial prediction accuracy also does not imply how congestion information is to control the range of propagation of alert or routing weight in a distributed VANET environment. Conversely, the current work emphasizes the congestion-conscious control of both the communication and rerouting decisions, but not prediction.
+Strategies of rerouting are shortest-path strategies and capacity-conscious k-shortest-path strategies. Conventional Dijkstra-based rerouting may form a second congestion hot-spot when the alternative routing is chosen by more than one vehicle. The k-shortest path (kSP) algorithm \cite{2815} works around this by providing several loop-free alternatives. Other systems like DIVERT \cite{7425257} and Tseng \cite{9508198} include traffic density and travel-time in the weight of each edge so that the weight can be used to optimize routing. Nevertheless, kSP solutions are computationally expensive and can utilize interval-based updates. Rerouting decisions on vehicles can be made based on the hop count or heuristics on proximity, which are not always accurate approximations of the actual conditions of roads. Flow-based models like FCR \cite{10478267} are more efficient in prioritizing the road segments, but involve high coordination costs. Existing rerouting strategies, therefore, either focus on global optimality at the cost of infrastructure thereupon, or local autonomy at the expense of weight adaptation coordination.
+
+The cross-sectional examination brings out a structural limitation among the available frameworks. Under dense traffic conditions, centralized systems offer coordinated routing at the expense of reporting overhead and scalability. Full-fledged V2V solutions are more scalable, but have no synchronized awareness of the traffic state, which causes unstable rerouting in conditions of great changes. The hybrid and fog-assisted models are a compromise between coordination and decentralization, but are usually based on periodic updates or fixed dissemination parameters. Notably, none of the analyzed solutions combine dissemination behavior and routing weight adaptation by a common congestion-severity signal. Detection, message propagation, and rerouting are treated as loosely coupled steps as opposed to components of an integrated control mechanism. These gaps inspire the creation of ICDDR, which proposes a feedback architecture based on congestion-severity that simultaneously leverages a unique quantified congestion score to derive alert propagation and dynamic routing weight recalibration.
+
+\begin{figure}[t]
+    \centering
+    \fbox{\includegraphics[width=0.9\linewidth]{System Architecture.png}}
+    \caption{Representation of the Proposed System Architecture}
+    \label{fig:system_architecture}
+\end{figure}
+
+\section{Methodology}
+\label{sec:methodology}
+
+\subsection{System Model and Assumptions}
+\label{subsec: system model and assumptions}
+In the considered VANET environment, all simulated vehicles are assumed to be equipped with GPS and On-Board Units (OBUs) that have IEEE~802.11p V2V and V2I communication on V2V and V2I. The assumption represents a progressive connected-vehicle implementation case and facilitates the isolation of the proposed congestion-control mechanisms without the obstruction of connectivity restrictions. Notably, the ICDDR structure does not rely on complete penetration: RSUs make congestion detection and routing judgments based on aggregate observations. Congestion awareness will decline more gradually than it will decline suddenly as the penetration declines, as the RSUs keep on trying to calculate the density and speed of the participating vehicles, and non-equipped vehicles affect the observed traffic situation indirectly.
+
+Roadside Units (RSUs) operate in a confined administrative area and share not individual vehicle paths but aggregated traffic data only. Car identities are denoted with temporary pseudonyms, and Congestion Alert Messages (CAMs) do not incorporate any personally identifiable information, meaning that they comply with standard VANET security and privacy mechanisms.
+
+Wireless communication is modeled using IEEE~802.11p with Rayleigh fading, obstacle shadowing, and log-normal shadowing to reflect realistic urban propagation. Communication range is therefore not treated as a fixed deterministic value but emerges from channel conditions, transmission power, and medium access dynamics.
+
+The VANET environment can be represented by a directed graph \( G = (V, E) \), where \( V \) denotes the intersections of the roads and is represented as the set \( V = \{v_a, v_b, v_c, \ldots\} \). The road segments that connect the road intersections \( v_i \) and \( v_j \) are represented by edges \( e_{ij} = (v_i, v_j) \), where the road segments are denoted by the set \( E,\ \forall (v_i, v_j) \). The traveling cost for the road segment \( e_{ij} \) is represented by the cost \( w_{ij} \). The set of weights is given by \( W = \{w_{ij} \mid i \ne j\} \), where \( w_{ij} \in \mathbb{R}_+^* \).
+
+The set \( N = \{n_a, n_b, n_c, \ldots, n_m\} \) represents the vehicles, where \( m \) is the number of vehicles in the road network. Each vehicle and RSU maintains a record called the Road Segment Database, denoted by \( \Psi \), which stores traffic information either observed directly or received from others. 
+
+% The next subsection discusses how congestion is detected.
+
+The road capacity of a segment \( e_{ij} \), denoted by \( C(i, j) \), is calculated as:
+\begin{equation}
+    C(i,j) = \frac{L(i,j)}{V^{\text{avg}}_{\text{len}} + g_{\text{min}}}
+    \label{eq:road_capacity}
+\end{equation}
+
+where \( L(i,j) \) is the length of the road segment, \( V^{\text{avg}}_{\text{len}} \) is the average length of a vehicle (5 meters \cite{article}), and \( g_{\text{min}} \) is the minimum gap (2 meters \cite{unknown}) between vehicles. This formulation provides an upper-bound estimate under steady-state traffic flow conditions and is used for comparative congestion evaluation within the simulation environment.
+
+
+\subsection{Congestion Detection}
+\label{subsec:congestion_detection}
+
+The proposed system detects traffic congestion using two complementary indicators: normalized speed degradation and road segment density. This dual-parameter formulation mitigates false positives that may arise when relying on a single mobility metric.
+
+\paragraph{Normalized Speed Degradation}
+The first parameter is the congestion factor \( \alpha \), defined as the ratio of a vehicle’s average speed over the previous 20 seconds \( v_{20} \) to the free-flow speed \( \bar{v}_{ij} \) of the corresponding road segment \( (i,j) \), obtained from the Road Segment Database \( \Psi \):
+\begin{equation}
+    \alpha = \frac{v_{20}}{\bar{v}_{ij}}
+    \label{eq:alpha}
+\end{equation}
+
+The 20-second averaging window smooths brief speed variations caused by junction yielding, lane changes, or braking, while still remaining sensitive to persistent slowdowns. Preliminary sensitivity analysis with shorter (10\,s) and longer (30\,s) intervals showed that shorter windows led to unstable triggering, whereas longer windows delayed congestion detection.
+
+A vehicle is considered to undergo significant mobility degradation when
+\begin{equation}
+    \alpha \leq \alpha_{th}, \quad \alpha_{th} = 0.3
+    \label{eq:alpha_threshold}
+\end{equation}
+
+This threshold is a minimum of 70\% or higher with reference to the free-flow speed of the road segment. This huge decrease can hardly be caused by a mere normal driving behavior and is therefore a good early warning sign of the probable congestion. It is worth noting that this condition merely triggers a reporting to the RSU, whereas the final classification of congestion is performed at an infrastructure level in order to optimize the false positives.
+
+\paragraph{Road Segment Density}
+Reduced vehicle speed in isolation is not always an indicator of congestion, since turning or traffic signs can make a temporary decrease in speed that does not indicate long-term accumulation of traffic. The system includes the density of the roads as another parameter to eliminate this weakness.
+
+The density of road segment \( (i,j) \) is defined as:
+\begin{equation}
+    D(i,j) = min[1,\frac{N_v(i,j)}{C(i,j)}]
+    \label{eq:density}
+\end{equation}
+where \( N_v(i,j) \) is the number of vehicles currently on the road segment and \( C(i,j) \) is the theoretical road segment capacity defined in Eq.~\ref{eq:road_capacity}. \rev{Thus, \( D(i,j) \in [0,1] \) is used as a normalized saturation indicator for comparative congestion evaluation rather than as a direct throughput estimate.}
+
+\paragraph{Congestion Score Computation}
+At the RSU level, normalized speed degradation \( (1 - \alpha) \) and road segment density \( D(i,j) \) are combined using :
+\begin{equation}
+    CD = \lambda (1 - \alpha) + (1 - \lambda) D(i,j)
+    \label{eq:cd}
+\end{equation}
+where \( \lambda \in [0,1] \) determines the relative influence of speed and density.
+
+\rev{A linear formulation is active to guarantee interpretability, ensure \( CD \in [0,1] \), and keep RSU processing computationally lightweight. We choose \( \lambda = 0.1 \), which assigns lower weight to instantaneous speed degradation and stronger weight to density, the more stable indicator of accumulated traffic.} Experimental analysis of \( \lambda \in \{0.1, 0.3, 0.5\} \) showed that \( \lambda = 0.1 \) gives the minimum premature detection of congestion at any intersection while preserving the travel-time benefits at various traffic densities.
+
+A road segment is considered congested when:
+\begin{equation}
+    CD > CD_{th}, \quad CD_{th} = 0.1
+    \label{eq:cd_threshold}
+\end{equation}
+
+Values \( CD \leq 0.1 \) correspond to free-flow or traffic fluctuations. Increasing congestion levels are further mapped to adaptive Time-To-Live (TTL) values to regulate dissemination intensity based on congestion score CD.
+
+The complete congestion detection process is summarized in Algorithm~\ref{alg:findcongestion}. Upon detecting congestion, the corresponding RSU generates a Congestion Alert Message (CAM) containing the affected road segment ID, travel direction, and congestion score CD. Congestion Alert Messages (CAMs) are disseminated to nearby vehicles via V2I communication, with adaptive TTL values used to balance network overhead and timely information propagation.
+
+
+\begin{algorithm}[t]
+\caption{Find Congestion}
+\label{alg:findcongestion}
+\begin{algorithmic}[1]
+\Require congestion factor $\alpha$, threshold $\alpha_{\text{th}}$, weight factor $\lambda$, congestion threshold $CD_{\text{th}}$
+
+//Compute congestion score CD
+\State $\alpha = \frac{v_{20}}{\bar{v_{ij}}}$ //Performed at the OBUs in vehicles.
+\If{$\alpha \leq \alpha_{\text{th}}$}
+    \State Vehicle sends Congestion Alert Message (CAM) to nearby RSUs
+\EndIf
+
+// RSUs aggregate received $\alpha$ values 
+
+\State  $C(i,j) =\frac{L(i,j)}{V^{\text{avg}}_{\text{len}} + g_{\text{min}}}$ //Compute road segment capacity
+
+
+\State $D(i,j) = \frac{N_v(i,j)}{C(i,j)}$ // Compute road density
+
+\State  $CD = \lambda(1 - \alpha) + (1 - \lambda) \cdot D(i,j)$ //Compute congestion score  
+
+\If{$CD > CD_{\text{th}}$}
+    \State Mark road segment $(i,j)$ as congested
+    \State RSU broadcasts Congestion alert message (CAM)
+    \State Initiate rerouting procedure using updated weights
+\EndIf
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Relevance-Based Data Dissemination}
+\label{subsec:data_dissemination}
+
+Upon congestion detection, the responsible RSU generates a Congestion Alert Message (CAM) containing the affected road segment ID, travel direction, and congestion score CD. Congestion alert messages (CAMs) are initially disseminated to nearby vehicles using Vehicle-to-Infrastructure (V2I) communication.
+
+\subsubsection{Congestion-Aware TTL Assignment}
+
+Each Congestion Alert Message (CAM) is assigned an adaptive Time-To-Live (TTL), which represents the maximum number of forwarding hops permitted before the message is discarded. Instead of using a fixed TTL, the proposed system discretizes CD into four propagation levels.
+
+The minimum congestion classification threshold \( CD_{th} = 0.1 \) (Section~\ref{subsec:congestion_detection}) suppresses message dissemination under near free-flow conditions. Increasing values of \( CD \) correspond to higher severity and therefore larger dissemination radii. The TTL upper bound is limited to 4 to balance propagation reach and communication overhead in dense urban grids. Evaluations showed that larger TTL values (\( \geq 5 \)) increased redundant transmissions without measurable routing improvement, while lower values restricted message reach under high congestion density.
+
+The TTL assignment is defined as:
+\begin{equation}
+        TTL =
+        \begin{cases}
+        4, & CD \geq 0.7 \\
+        3, & 0.4 < CD < 0.7 \\
+        2, & 0.2 < CD \leq 0.4 \\
+        1, & 0.1 < CD \leq 0.2
+        \end{cases}
+    \label{eq:TTL}
+\end{equation}
+
+This discretized scheme guarantees controlled scaling of propagation as opposed to uncontrolled flooding, and aggressive dissemination can only be propagated when there are severe congestion conditions.
+
+\subsubsection{Relevance-Based Forwarding}
+
+Rather than relying on broadcast flooding, every receiving vehicle independently evaluates whether it is suitable to serve as the next forwarding node. In line with the validated VRDD framework~\cite{https://doi.org/10.1049/iet-its.2019.0294}, each vehicle continuously maintains its last five GPS positions and constructs a Travel Path Line (TPL) using least-squares fitting. Using five samples provides a balance between directional consistency and computational simplicity; shorter windows led to unstable slope estimation, while longer windows introduced delays in responsiveness.
+
+The angular deviation between the trajectories of the sender and receiver is calculated as:
+\begin{equation}
+    \theta = \tan^{-1}\left( \frac{M_s - M_r}{1 + M_s \cdot M_r} \right)
+    \label{eq:THETA}
+\end{equation}
+where \(M_s\) and \( M_r \) represent the slopes of the sender’s and receiver’s TPLs, respectively. If \( \theta > 90^\circ \), it is converted to its corresponding acute angle.
+
+Directional similarity alone is not sufficient, since vehicles moving on parallel but separate roads may still show small angular deviation. Hence, the absolute difference in Y-intercepts is also evaluated:
+\begin{equation}
+    \Delta C = |C_s - C_r|
+\end{equation}
+
+Based on statistical observations in VRDD, vehicles traveling along the same road generally exhibit angular deviations in the range of \( 2^\circ \)–\( 10^\circ \) and intercept differences between 20–100 units. Accordingly, the relevance thresholds are defined as:
+\begin{equation}
+    \theta_t = 5^\circ, \quad C_t = 50
+\end{equation}
+
+These values align with modal separation boundaries identified across multiple urban layouts and were further validated under both Manhattan and New Delhi scenarios. Sensitivity testing with \( \pm 20\% \) variation in \( \theta_t \) and \( C_t \) resulted in less than 4\% variation in the relevant vehicle penetration ratio, indicating robustness.
+
+\rev{To determine whether a receiver is approaching or leaving the sender's vicinity, two sender-receiver distances are compared. Let \( D_0 \) denote the current Euclidean distance between sender and receiver, and let \( D_5 \) denote the Euclidean distance between the sender and the receiver's fifth-last recorded position. Hence, \( D_0 < D_5 \) indicates that the receiver is moving toward the sender's location, whereas \( D_0 \geq D_5 \) indicates that it is moving away from it. Following the interpretation adopted in VRDD~\cite{https://doi.org/10.1049/iet-its.2019.0294}, the relevance score therefore captures three cases: vehicles on the same road obtain the highest relevance, vehicles on converging trajectories obtain an intermediate relevance, and vehicles moving away from the sender or along nearly parallel irrelevant roads obtain the lowest relevance.}
+
+\begin{equation}
+R(\theta, \Delta C) =
+\begin{cases}
+1, & \theta < \theta_t \ \land \ \Delta C < C_t \\[4pt]
+\color{blue}{0.5 + 0.5 \cdot \dfrac{\theta}{90}, & \theta \geq \theta_t \ \land \ D_0 < D_5 \\[6pt]
+0.5 \cdot \dfrac{\theta}{90}, & \theta \geq \theta_t \ \land \ D_0 \geq D_5}
+\end{cases}
+\label{eq:relevance}
+\end{equation}
+
+
+
+
+Normalization by \( 90^\circ \) ensures that \( R \) remains bounded within \( [0,1] \), since \( 90^\circ \) corresponds to orthogonal trajectory divergence.
+
+\subsubsection{Suitability Index and Context-Aware Weighting}
+
+Each receiving vehicle computes a Suitability Index \( S_i \), which indicates its suitability as the next-hop rebroadcast node:
+\begin{equation}
+S_i = \rho R + \gamma D_{\text{norm}}
+    \label{eq:suitability}
+\end{equation}
+where the normalized distance is defined as:
+\begin{equation}
+D_{\text{norm}} = \frac{D_O}{R_c}
+    \label{eq:normalized_distance}
+\end{equation}
+
+Here, \( D_O \) will be the Euclidean distance between the receiver and sender, and \( R_c \) will be the radius of effective communication. The convex combination ensures \( S_i \in [0,1] \), keeps low computational complexity, and gives an interpretable balance between directional relevance and propagation efficiency.
+
+The weights \( \rho \) and \( \gamma \) satisfy \( \rho + \gamma = 1 \) and are dynamically changed based on three contextual factors:
+\begin{itemize}
+    \item Congestion urgency (derived from TTL level),
+    \item Local traffic density \( D(i,j) \),
+    \item Time-of-day classification (peak/off-peak).
+\end{itemize}
+
+\rev{The urgency level \( U \in [0,1] \) is obtained by normalizing the TTL assigned in Eq.~\ref{eq:TTL}, i.e., \( U=TTL/4 \). Accordingly, larger dissemination radius under severe congestion produces larger urgency values. The time factor \( T \in [0,1] \) is a policy-context variable used to bias forwarding toward directional relevance during peak periods; specifically, \( T=1 \) for peak traffic windows and \( T=0 \) for off-peak windows. This factor does not independently generate time-varying demand in the simulator. Instead, it modulates the forwarding preference under a given density level so that the dissemination logic can distinguish dense commuting periods from lighter operating conditions.}
+
+Greater severity of congestion increases \( \gamma \) to support rapid propagation towards the outward direction, whereas with moderate congestion or peak density, higher \( \rho \) is employed so that directionally relevant propagation is guaranteed and eliminates forward flooding. This rule-based adjustment is formalized in Algorithm~\ref{alg:suitability}
+
+After computing, the node with the highest suitability index within the communication range is selected as the next-hop rebroadcast node. This relevance-aware and congestion-adaptive dissemination strategy ensures controlled message propagation, reduces redundant transmissions, maintains directionally consistent forwarding, and enables timely delivery of alerts to affected regions while keeping network overhead bounded.
+
+
+
+\begin{algorithm}[htbp]
+\caption{Relevance Calculation of Receiver}
+\label{alg:relevance}
+\begin{algorithmic}[1]
+\Require Sender's slope \( M_s \), Y-intercept \( C_s \), position \( P_s(x_s, y_s) \);\\
+\hspace{1.5em} Receiver's slope \( M_r \), Y-intercept \( C_r \), position \( P_r(x_r, y_r) \), fifth last position \( P_{r5}(x_{r5}, y_{r5}) \)
+\Ensure Relevance \( R \) of the receiver
+
+\State Initialize threshold values \( \theta_t \), \( C_t \)
+
+// Compute acute angle between sender and receiver TPLs using [\ref{eq:THETA}]
+\If{ \( \theta > 90 \) }
+    \State \( \theta = 180 - \theta \)
+\EndIf
+
+\State  \( \Delta C = |C_s - C_r| \) //Compute intercept difference
+
+\If{ \( \theta < \theta_t \) \textbf{and} \( \Delta C < C_t \) }
+    \State \( R = 1 \)
+\Else
+    
+    \State\[
+    D_0 = \sqrt{(x_s - x_r)^2 + (y_s - y_r)^2} 
+    \] //Compute current distance from sender
+
+    \State\[
+     D_5 = \sqrt{(x_s - x_{r5})^2 + (y_s - y_{r5})^2}
+    \] //Compute distance from fifth last position:
+    \If{ \( D_0 < D_5 \) } // Receiver is moving toward sender
+        \State \( R = 0.5 + 0.5 \cdot \frac{\theta}{90} \)
+    \Else
+        \State \( R = 0.5 \cdot \frac{\theta}{90} \)
+    \EndIf
+\EndIf
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[htbp]
+\caption{Suitability Index Calculation Based on Context-Aware Weights}
+\label{alg:suitability}
+\begin{algorithmic}[1]
+\Require
+Urgency level $U \in [0, 1]$;\\
+Traffic density $D \in [0, 1]$;\\
+Time factor $T \in [0, 1]$;\\
+Relevance score $R \in [0, 1]$;\\
+Normalized distance from sender $D_{\text{norm}} \in [0, 1]$
+
+\State Define dynamic tuning weights: $w_1 = 0.5$, $w_2 = 0.3$, $w_3 = 0.2$
+\State
+\[
+\rho = w_1 \cdot U + w_2 \cdot (1 - D) + w_3 \cdot T
+\] 
+//weight scaling factor
+\If{$\rho > 0.9$} // Clamping $\rho$ for stability
+    \State $\rho = 0.9$
+\ElsIf{$\rho < 0.5$}
+    \State $\rho = 0.5$
+\EndIf
+
+\State $\gamma = 1.0 - \rho$ //Complementary weight
+
+\State
+\[
+S_i = \rho \cdot R + \gamma \cdot D_{\text{norm}}
+\] //Suitability Index
+
+\State \Return $S_i$
+\end{algorithmic}
+\end{algorithm}
+
+
+\subsection{Dynamic Weighted Graph Updation}
+\label{subsec:dynamic_graph_update}
+
+To enable real-time adaptability in routing, ICDDR employs a distributed dynamic graph weight updating mechanism coordinated by Roadside Units (RSUs). Upon detecting congestion, RSUs gather and exchange local traffic parameters, including average road segment speed \( \bar{v}_{ij} \), vehicle count \( N_v(i,j) \), and road segment capacity \( C(i,j) \). Using this information, RSUs compute updated edge weights as:
+\begin{equation}
+w_{ij}(t) = \frac{L(i,j)}{\bar{v}_{ij}} \cdot \left(1 + D(i,j)^2 \right)
+\label{eq:graph_weight}
+\end{equation}
+where \( L(i,j) \) denotes the length of road segment \( (i,j) \) and \rev{\( D(i,j) \) is the normalized road-segment density defined in Eq.~\ref{eq:density}.}
+
+The initial term \( \frac{L(i,j)}{\bar{v}_{ij}} \) is the expected time of travel in the current traffic, which makes sure that the routing decisions are based on the current mobility rather than static distance. The multiplicative congestion penalty \( (1 + D^2) \) brings non-linearity to the sensitivity of traffic congestion. With light traffic (\( D \approx 0 \)), the weight is very close to the nominal travel time. When the road segment is almost at saturation (\( D \rightarrow 1 \)), the quadratic scaling makes the cost very high, which severely discourages routing by using heavily congested road segments.
+
+The quadratic scaling is selected because it offers low sensitivity to moderate densities, but it highly punishes near capacity conditions without creating sharp discontinuities that may upset routing decisions.
+
+To avoid excessive synchronization and oscillatory updates, weight propagation is triggered only when the relative change exceeds a stability threshold \( w_{th} = 0.2 \):
+\begin{equation}
+\frac{|w_{ij}^{\text{new}} - w_{ij}^{\text{old}}|}{w_{ij}^{\text{old}}} > w_{th}
+\label{eq:weight_update}
+\end{equation}
+
+This threshold removes the changes caused by short-term traffic variations. Updated weights are only shared between adjacent RSUs that control adjacent road segments, with distributed scalability. Congestion-aware path planning algorithm causes vehicles to re-plan routes with the new weights selectively, and remain reactive to changing traffic conditions whilst maintaining communication efficiency and network stability.
+
+It is important to clarify the separation of responsibilities between infrastructure and vehicles. All congestion-aware edge weights are computed and maintained exclusively by RSUs based on locally aggregated traffic data and inter-RSU exchanges. Vehicles do not estimate or modify edge weights independently; instead, they receive the latest validated weights from the serving RSU and use them only for route computation. Weight synchronization is limited to neighboring RSUs responsible for adjacent road segments, ensuring distributed scalability and avoiding global state propagation.
+
+
+\begin{algorithm}[htbp]
+\caption{Congestion-Aware $k$-Shortest A* Rerouting Algorithm}
+\label{alg:kshortest}
+\begin{algorithmic}[1]
+\Require Graph $G=(V,E)$; source $s$; destination $d$; number of paths $k$;\\
+\hspace{1.5em} congested road segment set $C$; current path $P_{\text{curr}}$; node coordinates $pos[v]=(x_v,y_v)$;\\
+\hspace{1.5em} maximum free-flow speed $v_{\max}$; dynamic edge weights $w_{uv}(t)$
+\Ensure Up to $k$ loopless best paths from $s$ to $d$ if congestion lies on $P_{\text{curr}}$; else return $P_{\text{curr}}$
+
+\Function{RerouteIfNeeded}{$P_{\text{curr}},C$}
+    \ForAll{edges $e \in P_{\text{curr}}$}
+        \If{$e \in C$}
+            \State \Return \Call{KShortestAStar}{$s,d,k,G$}
+        \EndIf
+    \EndFor
+    \State \Return $P_{\text{curr}}$ \Comment{No rerouting needed}
+\EndFunction
+
+\Function{KShortestAStar}{$s,d,k,G$}
+    \State $KPaths \gets [\,]$ \Comment{List of completed paths}
+    \State Initialize priority queue $Q$ ordered by lowest $f$-score
+    \State Define heuristic:
+    \[
+        h(v)=\frac{\sqrt{(x_v-x_d)^2+(y_v-y_d)^2}}{v_{\max}}
+    \]
+    \State Push initial path $P=[s]$ with $g(P)=0$, $f(P)=h(s)$ into $Q$
+
+    \While{$Q \neq \emptyset$ \textbf{and} $|KPaths| < k$}
+        \State Pop path $P$ with minimum $f(P)$ from $Q$
+        \State $u \gets$ last node of $P$
+
+        \If{$u=d$}
+            \State Append $P$ to $KPaths$
+            \State \textbf{continue}
+        \EndIf
+
+        \ForAll{neighbors $v$ of $u$}
+            \If{$v \in P$}
+                \State \textbf{continue} \Comment{Reject loops to ensure loopless paths}
+            \EndIf
+
+            \State $P' \gets P$ extended with $v$
+            \State $g(P') \gets g(P) + w_{uv}(t)$
+            \State $f(P') \gets g(P') + h(v)$
+            \State Push $P'$ into $Q$ with priority $f(P')$
+        \EndFor
+    \EndWhile
+
+    \If{$|KPaths| > 0$}
+        \State \Return $KPaths$
+    \Else
+        \State \Return \Call{Best Frontier Path}{$Q$} \Comment{Return lowest $f$ partial path}
+    \EndIf
+\EndFunction
+
+\Function{Best Frontier Path}{$Q$}
+    \If{$Q = \emptyset$}
+        \State \Return $[s]$
+    \EndIf
+    \State \Return path in $Q$ with minimum $f$-score
+\EndFunction
+
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Vehicle Re-routing}
+\label{subsec:vehicle_rerouting}
+
+To support responsive and scalable rerouting in dynamic vehicular networks, ICDDR adopts a congestion-aware extension of the classical A* algorithm, as described in Algorithm~\ref{alg:kshortest}. Upon receiving a Congestion Alert Message (CAM) from an RSU or a nearby vehicle, a node first checks whether its current route passes through any congested road segment. If no such road segment is present, the existing route is retained to avoid unnecessary recomputation. If congestion is identified along the path, a rerouting procedure is triggered.
+
+The rerouting mechanism extends standard A* search in three main aspects:  
+(1) the algorithm identifies the top-\( k \) loopless shortest paths rather than a single path;  
+(2) the search proceeds even after reaching the destination until \( k \) feasible alternatives are found; 
+(3) If fewer than \( k \) complete routes are available due to severe congestion or graph fragmentation, the best frontier path (lowest \( f \)-score) is returned to maintain continuity of navigation.  
+
+In our implementation, \( k = 3 \), which provides sufficient routing diversity without incurring excessive computational overhead.
+
+The algorithm maintains a priority queue ordered by the evaluation function:
+\begin{equation}
+f(v) = g(v) + h(v)
+\end{equation}
+where \( g(v) \) represents the cumulative dynamic cost derived from the congestion-aware edge weights \( w_{ij}(t) \) (Section~\ref{subsec:dynamic_graph_update}), and \( h(v) \) is the heuristic estimate of the remaining travel cost.
+
+To preserve admissibility under dynamic, travel-time-based weights, the heuristic is defined as:
+\begin{equation}
+h(v) = \frac{\sqrt{(x_v - x_d)^2 + (y_v - y_d)^2}}{v_{\max}}
+\label{eq:heuristic}
+\end{equation}
+where \( (x_v, y_v) \) and \( (x_d, y_d) \) are the coordinates of node \( v \) and the destination \( d \), respectively, and \( v_{\max} \) is the maximum free-flow speed in the network. This formulation guarantees that the heuristic does not overestimate the real remaining travel time.
+
+To ensure no loops are created, candidate extensions are discarded in case the adjoining node is already on the path under development. Given that rerouting is only invoked in the event of congestion on the existing route, and that search is only limited to local graph areas, the actual complexity is easily manageable, around \( O(k \cdot E \log V) \).
+
+Through integration with RSU-assisted dynamic updates of the edge weights, this method can provide a fast recalculation with stability, considering changing traffic conditions. By recomputing many alternatives, fault tolerance is also increased by minimizing the time to respond to spikes in congestion. The usefulness of this rerouting plan is proven with the help of simulation scenarios that are described in the following section.
+
+
+\begin{figure*}[t]
+    \centering
+        \begin{minipage}{0.47\linewidth}
+        \centering
+        \fbox{\includegraphics[width=\linewidth]{manhattan road map.png}}
+        \caption{Map of the Region of Interest in Manhattan Scenario}
+        \label{fig:mahattan_sumo}
+    \end{minipage}\hfill
+    \begin{minipage}{0.48\linewidth}
+        \centering
+        \fbox{\includegraphics[width=\linewidth]{delhi_road map2.png}}
+        \caption{Map of the Region of Interest in New Delhi Scenario}
+        \label{fig:delhi_sumo}
+    \end{minipage}
+\end{figure*}
+
+\begin{table}[t]
+\centering
+\caption{Simulation Parameters}
+\label{tab:sim_params}
+\renewcommand{\arraystretch}{1.1}
+\small
+\begin{tabular}{|p{3.8cm}|p{4.2cm}|}
+\hline
+\textbf{Parameter} & \textbf{Value} \\ \hline
+Simulation Area & Manhattan Grid ($40\,\mathrm{km}^2$), New Delhi ($40\,\mathrm{km}^2$) \\ \hline
+Vehicle Density & $100$--$900$ vehicles/km$^2$ \\ \hline
+RSU Coverage Radius & $800$ m \\ \hline
+Transmission Power & $20$ mW \\ \hline
+Bitrate & $6$ Mbps \\ \hline
+Carrier Frequency & $5.89$ GHz \\ \hline
+Propagation Model & Obstacle Shadowing \\ \hline
+Fading Model & Jakes’ Rayleigh \\ \hline
+Shadowing Model & Log-normal ($\sigma=3$ dB) \\ \hline
+Antenna Model & Monopole (height $1.895$ m) \\ \hline
+MAC Protocol & IEEE 802.11p EDCA \\ \hline
+PHY Model & IEEE 1609.4 \\ \hline
+Beacon Interval & Adaptive ($0.2$--$5$ Hz) \\ \hline
+Maximum V2V Hops & $4$ \\ \hline
+V2V Communication Range & $\approx 500$ m \\ \hline
+Path Loss Model & WINNER+ B1 \\ \hline
+Noise Floor & $-98$ dBm \\ \hline
+Simulation Time & $3600$ s \\ \hline
+SUMO Time Step & $180$ ms \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Results and Discussion}
+\label{sec: Results}
+\subsection{Simulation Setup}
+\label{sec:simulation}
+
+The proposed ICDDR framework was tested as a result of comprehensive simulations implemented with the help of OMNeT++~6.1~\cite{omnetpp}, SUMO~1.22.0~\cite{sumo}, and Veins~5.2~\cite{veins}. Two macro-urban environments were taken into consideration to have a controlled analysis and real world environment. In the former, a synthetic Manhattan-style grid covering approximately $40~\mathrm{km}^2$ (Fig.~\ref{fig:mahattan_sumo}), allows evaluation under systemized and repeatable traffic configurations. The second scenario applies to a real-world New Delhi urban road network, also spanning approximately $40~\mathrm{km}^2$ (Fig.~\ref{fig:delhi_sumo}), which was extracted on OpenStreetMap, and which is irregularly topological and heterogeneous in traffic behavior.
+
+As summarized in Table~\ref{tab:sim_params}, the wireless communication was modeled based on the IEEE~802.11p EDCA MAC protocol operating at $5.89~\mathrm{GHz}$, combined with obstacle shadowing, log-normal shadowing ($\sigma=3$~dB), and Rayleigh fading by Jakes to realize the effects of urban propagation in urban environments. The vehicle-to-vehicle (V2V) was also limited to four hops with the effective communication range of about $500$~m. Adaptive beaconing intervals of between $0.2$~Hz to $5$~Hz were used to control message dissemination at different traffic conditions.
+
+\rev{The simulation study assumes full communication availability, i.e., all vehicles are equipped with GPS and IEEE~802.11p OBUs and therefore participate in both V2V and V2I exchanges. RSUs are deployed manually using an approximately uniform spacing of $800$~m across the complete network in both the Manhattan and New Delhi scenarios. Thus, the reported deployment is a fixed equal-spacing design rather than the output of an RSU placement optimization algorithm. This setting isolates the behavior of the proposed congestion-control logic under full participation; the effect of partial penetration is left for future work.}
+
+\rev{In order to specify robustness and scalability, simulations were conducted with traffic densities between $100$ to $900~\mathrm{vehicles/km}^2$, covering sparse, moderate, and highly congested scenarios. Here, density denotes the average number of active vehicles per square kilometer present in the simulated region during a run; it should therefore be interpreted as a scenario-control variable rather than as a direct area-times-trip-count formula. For each density level, traffic demand was generated randomly through a Python-based SUMO trip-generation workflow, in which origin-destination pairs were sampled over the admissible road network and regenerated across random seeds so that different congestion realizations were observed under the same target density. Random accident incidents and speed fluctuations were introduced to represent dynamic and non-stationary traffic behavior. Each simulation run lasted $3600$~seconds with a SUMO time step of $180$~ms, providing sufficient duration for congestion formation, propagation, and dissipation. Key performance metrics---including average travel time, lost time, total transmitted messages, packet collisions, and the number of rerouted vehicles---were recorded for quantitative analysis.}
+
+The ICDDR performance was contrasted with the seminal representative state-of-the-art methods in the distributed, opportunistic, and centralized paradigms, namely PANDORA~\cite{7997071}, RIDER~\cite{9183409}, and the flow-based centralized routing framework FCR~\cite{10478267}. This comparison can be used to have a thorough analysis of ICDDR in both grid-based traffic and real-world urban settings.
+
+\begin{figure*}[t]
+    \centering
+    \begin{minipage}{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Weights.png}
+        \caption{Travel Times under different sets of $(w_1, w_2, w_3)$}
+        \label{fig:Weights}
+    \end{minipage}\hfill
+    \begin{minipage}{0.47\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{wth.png}
+        \caption{Travel Time vs parameter $w_{th}$}
+        \label{fig:wth}
+    \end{minipage}
+\end{figure*}
+
+\begin{figure*}[t]
+    \centering
+    \begin{minipage}{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Manhattan-K-TravelTime.png}
+        \caption{Result of \textit{k} in Manhattan Scenario}
+        \label{fig:k-manhattan}
+    \end{minipage}\hfill
+    \begin{minipage}{0.47\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Delhi-K-TravelTime.png}
+        \caption{Result of \textit{k} in New Delhi Scenario}
+        \label{fig:k-delhi}
+    \end{minipage}
+\end{figure*}
+
+\subsection{Selection of Parameters}
+
+\subsubsection{Selection of Parameters $(w_1, w_2, w_3)$}
+In this study, the dynamic tuning weights are set to $w_1 = 0.5$, $w_2 = 0.3$, and $w_3 = 0.2$. 
+Under this configuration, higher emphasis is assigned to the \emph{urgency of the message} ($w_1$), 
+followed by the inverse of \emph{traffic density} ($w_2$), and finally the \emph{travel-time component} ($w_3$). 
+This prioritization represents the design goal of focusing on high dissemination under bad conditions of congestion and without incurring loss of relevance during moderate traffic.
+
+\rev{These values were chosen after empirical sensitivity analysis over the tested density range. Figure~\ref{fig:Weights} reports the representative trend used to select the operating point: more aggressive or unbalanced assignments increase average travel time by either overemphasizing long-range propagation or by suppressing relevance-aware forwarding. Accordingly, the selected triplet is treated as a stable operating point rather than as a claimed global optimum. The same parameter setting was then kept unchanged in both Manhattan and New Delhi so that the comparative results reflect transferability of a single operating configuration across the two topologies.}
+
+Although performance can be improved further by adaptive or learning-based weight adjustment mechanisms incorporating fixed weights, the adaptive mechanisms are not basic.
+The scheme used in the present study allows for the control and repetition of the assessment of the main design principles of the proposed framework, without adding any further tuning intricacy. This configuration is used in all the further simulations.
+
+\subsubsection{Determination of $w_{th}$}
+The effect of weight update threshold $w_{th}$ is examined in Fig.~\ref{fig:wth}. 
+This parameter determines the sensitivity of the routing weight update to changes in traffic conditions.
+
+\rev{The results show that intermediate values of $w_{th}$ provide the best compromise between responsiveness and update stability. Specifically, setting $w_{th}=0.2$ consistently produced the lowest average travel times in the representative sensitivity analysis shown in Fig.~\ref{fig:wth}. When $w_{th}$ is too small, even minor fluctuations in speed or density trigger repeated weight broadcasts, which increase control traffic, induce route recomputation, and can synchronize many vehicles toward the same newly preferred alternatives. This raises channel contention and may create route oscillations, so the additional reactivity does not translate into better network-level travel time. Conversely, very large threshold values slow down adaptation and cause vehicles to rely on stale traffic information for longer periods.}
+
+\rev{Thus, \( w_{th}=0.2 \) is selected as a practical fixed threshold that is sufficiently reactive without introducing excessive instability, and the same value is retained in both evaluated networks.}
+
+\subsubsection{Estimation of $k$}
+To determine an appropriate value of the parameter $k$ in the congestion-aware k-A* routing algorithm, 
+A series of simulation experiments was performed with a different $k$ varying from 1 to 5. 
+Routing flexibility is directly influenced by parameter $k$ since it dictates the number of alternative paths considered in the process of rerouting.
+
+\rev{The parameter was assessed primarily through its effect on average travel time, while reroute-count trends were used as a qualitative indicator of route stability.} As depicted in Fig.~\ref{fig:k-manhattan} and Fig.~\ref{fig:k-delhi}, with low traffic densities, $k=1$ and $k=2$ provide limited flexibility because of the lack of diversification in the paths. \rev{Further increasing $k$ beyond 3 yields only marginal travel-time gains while adding computational load and greater route-switching volatility.}
+
+\rev{Across both Manhattan and New Delhi, \( k=3 \) provided the most balanced behavior by preserving the travel-time benefit of multi-path rerouting without excessive search cost or unstable switching. On the basis of these empirical results, \( k=3 \) is used in all subsequent experiments.}
+
+\begin{figure*}[t]
+    \centering
+    % Row 1
+    \begin{minipage}{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Manhattan-Average-Travel-Time.png}
+        \caption{Average Travel Time- Manhattan Scenario}
+        \label{fig: manhattan average travel time}
+    \end{minipage}\hfill
+    \begin{minipage}{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Manhattan-Average-Lost-Time.png}
+        \caption{Average Lost Travel Time- Manhattan Scenario}
+        \label{fig: lost travel time manhattan}
+    \end{minipage}
+
+    % Row 2
+    \begin{minipage}{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Manhattan-CO2-Emission.png}
+        \caption{Total {CO\textsubscript{2}} Emission- Manhattan Scenario}
+        \label{fig:co2 manhattan}
+    \end{minipage}\hfill
+    \begin{minipage}{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Manhattan-No-Of-Reroutes.png}
+        \caption{Total No of Reroutes- Manhattan Scenario}
+        \label{fig: reroutes manhattan}
+    \end{minipage}
+
+    % Row 3
+    \begin{minipage}{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Manhattan-Packets-Transmitted.png}
+        \caption{Total Packets Transmitted- Manhattan Scenario}
+        \label{fig: packets transmitted manhattan}
+    \end{minipage}\hfill
+    \begin{minipage}{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Manhattan-Packets-Lost.png}
+        \caption{Total Packets Lost- Manhattan Scenario}
+        \label{fig: packets lost manhattan}
+    \end{minipage}
+\end{figure*}
+
+
+\begin{figure*}[t]
+    \centering
+    % Row 1
+    \begin{minipage}{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Delhi-Average-Travel-Time.png}
+        \caption{Average Travel Time- New Delhi Scenario}
+        \label{fig: Average Travel Time- Delhi}
+    \end{minipage}\hfill
+    \begin{minipage}{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Delhi-Average-Lost-Time.png}
+        \caption{Lost Travel Time- New Delhi Scenario}
+        \label{fig: Lost Travel Time- Delhi}
+    \end{minipage}
+
+    % Row 2
+    \begin{minipage}{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Delhi-CO2-Emission.png}
+        \caption{Total {CO\textsubscript{2}} Emission- New Delhi Scenario}
+        \label{fig: Carbon Dioxide Emission- Delhi}
+    \end{minipage}\hfill
+    \begin{minipage}{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Delhi-No-Of-Reroutes.png}
+        \caption{Total No of Reroutes- New Delhi Scenario}
+        \label{fig: No of Reroutes-Delhi}
+    \end{minipage}
+
+    % Row 3
+    \begin{minipage}{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Delhi-Packets-Transmitted.png}
+        \caption{Total Packets Transmitted- New Delhi Scenario}
+        \label{fig: Packets Transmitted- Delhi}
+    \end{minipage}\hfill
+    \begin{minipage}{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Delhi-Packets-Lost.png}
+        \caption{Total Packets Lost- New Delhi Scenario}
+        \label{fig: Packets Lost- Delhi}
+    \end{minipage}
+\end{figure*}
+
+\subsection{Analysis and Discussion}
+The experimental evaluation demonstrates that the proposed ICDDR framework consistently outperforms the baseline approaches across multiple performance dimensions, including average travel time, lost time, rerouting frequency, communication overhead, packet collisions (packet loss), and \text{CO\textsubscript{2}} emissions, in both the structured Manhattan grid and the irregular urban road network of New Delhi. Unless stated otherwise, all reported values are computed as follows: (i) metric values are averaged across multiple independent simulation runs (random seeds) for each density, and (ii) we report the mean across all evaluated densities ($100$--$900~\mathrm{vehicles/km}^2$). The ``$\pm$'' values denote the average of the per-density standard deviations across random seeds.
+
+\subsubsection{Travel Time and Congestion Mitigation}
+Figures~\ref{fig: manhattan average travel time} and~\ref{fig: Average Travel Time- Delhi} show the average travel time as a function of traffic density. Across $100$--$900~\mathrm{vehicles/km}^2$, ICDDR consistently achieves the lowest travel times in both scenarios. ICDDR attains an average travel time of $15.26 \pm 0.25$ minutes in Manhattan and $14.77 \pm 0.36$ minutes in Delhi, corresponding to average reductions of $21.09\%$ (Manhattan) and $18.92\%$ (Delhi) relative to the mean of the baselines (PANDORA, RIDER, FCR). The performance gap widens under high-density conditions (notably $\geq 700~\mathrm{vehicles/km}^2$), where centralized and periodic-update approaches struggle to react promptly to rapidly evolving congestion.
+
+Similar patterns are observed for the lost time metric (Figs.~\ref{fig: lost travel time manhattan} and~\ref{fig: Lost Travel Time- Delhi}). ICDDR records $4.20 \pm 0.17$ minutes (Manhattan) and $4.11 \pm 0.15$ minutes (Delhi) of average lost time, corresponding to reductions of $39.65\%$ and $35.84\%$, respectively, compared to the average baseline. This demonstrates that ICDDR effectively minimizes stop-and-go delays and extended idling, consistent with its event-driven dissemination and congestion-threshold-based rerouting strategy.
+
+\subsubsection{\rev{Environmental Impact}}
+\rev{The environmental benefits of ICDDR follow directly from the improvement in traffic flow and the reduction in idling. Figures~\ref{fig:co2 manhattan} and~\ref{fig: Carbon Dioxide Emission- Delhi} indicate that ICDDR consistently emits less CO$_2$ than all baselines across the full density range. In SUMO, the microscopic emission model estimates tailpipe emissions from instantaneous speed and acceleration. ICDDR generates $19.20 \pm 0.36$ tonnes in Manhattan and $19.31 \pm 0.29$ tonnes in Delhi, corresponding to reductions of $21.07\%$ and $18.94\%$ relative to the average baseline. Although infrastructure and communication energy costs are not modeled directly, the results show that smoother traffic flow and lower congestion substantially reduce emissions.}
+
+\subsubsection{Rerouting Behavior}
+The number of rerouted vehicles is illustrated in Figs.~\ref{fig: reroutes manhattan} and~\ref{fig: No of Reroutes-Delhi}. While excessive rerouting can destabilize traffic flow, insufficient rerouting fails to mitigate congestion. ICDDR maintains a balanced rerouting strategy, requiring substantially fewer reroutes than PANDORA and FCR and comparable or lower rerouting than RIDER across most densities. ICDDR performs $1523.36 \pm 201.41$ reroutes in Manhattan and $1455.51 \pm 140.29$ reroutes in Delhi, corresponding to reductions of $62.12\%$ and $59.58\%$ relative to the average baseline. These results indicate that ICDDR selectively triggers rerouting only when congestion is confirmed at the RSU level, reducing unnecessary route oscillations and improving traffic stability.
+
+\subsubsection{Communication Overhead and Network Efficiency}
+Figures~\ref{fig: packets transmitted manhattan} and~\ref{fig: Packets Transmitted- Delhi} show total packet transmissions. ICDDR substantially reduces communication overhead, particularly under dense traffic conditions, compared to both flooding-based (PANDORA) and centralized (FCR) approaches. ICDDR sends $84227.31 \pm 3572.78$ packets in Manhattan and $87735.46 \pm 3931.69$ packets in Delhi, recording a reduction of $51.94\%$ (Manhattan) and $52.58\%$ (Delhi) relative to the average baseline. ICDDR has lower transmission counts even compared to RIDER because its relevance-based forwarding and RSU-based aggregation mitigate redundant rebroadcasts.
+
+Lower transmission overhead also reduces packet collisions and improves reliability, as seen in the packet-loss results (Figs.~\ref{fig: packets lost manhattan} and~\ref{fig: Packets Lost- Delhi}). ICDDR yields $1063.39 \pm 105.50$ packet losses in Manhattan and $1349.62 \pm 149.50$ in Delhi, corresponding to reductions of $82.49\%$ and $78.54\%$, respectively, relative to the average baseline. By delegating congestion coordination to RSUs and suppressing rebroadcasts from unsuitable vehicles, ICDDR reduces channel contention and improves alert-delivery reliability.
+
+\subsubsection{Impact of Urban Topology}
+The use of road-network structure can be observed in comparing the two scenarios. At the same density of traffic, the New Delhi situation demonstrates more heterogeneous traffic behavior, which is explained by its non-regulatory topology and the variation of the spacing of intersections. In spite of this complexity, ICDDR continues to maintain its performance advantage in all metrics, in that it is seen that its RSU-assisted congestion detection, relevance-driven dissemination, and selective rerouting are robust in both structured (Manhattan) and unstructured (Delhi) urban setups.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+This paper proposes ICDDR, a dynamic traffic management framework for congestion detection, alert announcements, and vehicle diversion in high-density road networks. The solution is based on the integration of event-driven communication, relevance-based dissemination, and RSU-assisted distributed processing to jointly regulate the message propagation and routing decisions on the basis of the real-time traffic conditions. By eliminating periodic beaconing and centralized routing delays, ICDDR minimizes unnecessary communication overhead while preserving timely responsiveness to congestion.
+
+Extensive simulations conducted on large-scale Manhattan and real-world New Delhi scenarios show that ICDDR consistently improves performance by reducing average travel time, lost time, packet transmissions, packet collisions, and \text{CO\textsubscript{2}} emissions compared to representative distributed, opportunistic, and centralized baselines. The findings demonstrate the effectiveness of integrating dissemination control and routing adaptation through a unified congestion-severity signal.
+
+Future work will focus on optimizing RSU placement strategies, assessing performance under partial vehicle penetration, and extending the framework to include event- and weather-driven congestion prediction, along with validation using real-world urban traffic data.
+
+\section*{DECLARATIONS}
+\label{sec:declarations}
+\begin{itemize}
+    \item \textbf{{Ethics approval and consent to participate:}} Not applicable.
+    \item \textbf{{Consent for publication:}} Not applicable.
+    \item \textbf{{Availability of data and materials:}} Not applicable.
+    \item \textbf{{Competing interests:}} Not applicable.
+    \item \textbf{{Funding:}} Not applicable.
+    \item \textbf{{Authors' contributions:}} \\
+    P.Gandham, V.K. Jain, and M.V. Mirthipati : Conceptualization, Methodology, Writing original draft, Investigation, Data curation, Formal analysis.\\
+V. K. Jain and S. Tapaswi : Supervision, Writing, review and editing.
+\item \textbf{{Acknowledgements:}} Not applicable.
+\end{itemize}
+% \subsection{Ethics approval and consent to participate}: Not applicable
+% \subsection{Consent for publication}: Not applicable
+% \subsection{Availability of data and materials}: Not applicable
+% \subsection{Competing interests}: Not applicable
+% \subsection{Funding}: Not applicable
+% \subsection{Authors' contributions}:
+% P.Gandham, V.K. Jain, and M.V. Mirthipati: Conceptualization, Methodology, Writing original draft, Investigation, Data curation, Formal analysis.
+% V. K. Jain and S. Tapaswi: Supervision, Writing, review and editing.
+% \subsection{Acknowledgements}: : Not applicable
+
+
+\bibliographystyle{IEEEtran}
+\bibliography{ref}
+
+
+\newpage
+
+\vfill
+
+\end{document}
